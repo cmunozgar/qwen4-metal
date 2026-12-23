@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engineering log | qwen4-metal</title>
+  <meta name="description" content="How qwen4-metal runs Qwen4 on an M3 Max. Follow the filename bug, the 11-second pause, and the experiments behind faster edits and longer conversations.">
+  <link rel="icon" href="../qwen.png" type="image/png" sizes="128x128">
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="log.css">
+  <script>
+    try {
+      if (localStorage.getItem("qwen4-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {}
+  </script>
+  <script defer src="../site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="container bar">
+      <a class="brand" href="../">
+        <img src="../qwen.png" width="32" height="32" alt="">
+        qwen4-metal
+      </a>
+      <nav id="navigation" aria-label="Main">
+        <a href="../#benchmarks">Benchmarks</a>
+        <a href="../#hardware">Compatibility</a>
+        <a href="../#quick-start">Models &amp; setup</a>
+        <a href="../#engine">Engine</a>
+        <a href="../#api">API</a>
+        <a href="./" aria-current="page">Engineering log</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <a class="github" href="https://github.com/magarcia" aria-label="Martin Garcia on GitHub" title="Martin Garcia on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="container" id="main">
+    <div class="cover">
+      <div>
+        <h1>Engineering log<span>.</span></h1>
+        <p class="lead">What it took to run <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a> on an M3 Max, and what the speed tests missed.</p>
+      </div>
+      <img src="../git.webp" width="1440" height="864" alt="">
+    </div>
+    <div class="reading">
+      <aside aria-label="Chapters">
+        <ol>
+          <li><a href="#paths">File paths</a></li>
+          <li><a href="#memory">Model memory</a></li>
+          <li><a href="#edits">Code edits</a></li>
+          <li><a href="#metal">Metal 4</a></li>
+          <li><a href="#startup">Cold starts</a></li>
+          <li><a href="#changes">File changes</a></li>
+          <li><a href="#cache">Follow-ups</a></li>
+          <li><a href="#tasks">Coding tests</a></li>
+          <li><a href="#power">Battery life</a></li>
+          <li><a href="#prompts">Prompt speed</a></li>
+          <li><a href="#drafts">Draft tokens</a></li>
+          <li><a href="#attention">Long inputs</a></li>
+        </ol>
+        <a class="text-link" data-source="blob/HEAD/ENGINEERING_LOG.md" hidden>Full technical log</a>
+      </aside>
+      <article aria-label="Building qwen4-metal">
+        <section id="paths">
+          <h2>Three spaces broke the edit</h2>
+          <p>On its first run in <a href="https://opencode.ai/docs/">OpenCode</a>, Qwen found a bug in a Python library. But every time it tried to edit a test, it asked for a file that didn’t exist.</p>
+          <pre class="paths"><code><span>Qwen wrote</span>tests/<mark> </mark>test_<mark> </mark>functions.<mark> </mark>py
+<span>On disk</span>tests/test_functions.py</code></pre>
+          <p>The engine splits text into pieces called <a href="https://huggingface.co/docs/transformers/en/tokenizer_summary">tokens</a>. Qwen expects <code>.py</code> as one piece. The engine had split off the dot. It made the same mistake with slashes and underscores. Given those broken examples, Qwen kept inserting spaces.</p>
+          <p>Once the engine followed Qwen’s rules for punctuation, it matched all 3,090 tokens from the reference tokenizer on <code>functions.py</code>. The first prompt shrank by 1,473 tokens. On the next run, with the <a href="https://huggingface.co/krisclarkdev/qwen4-35b-a3b-harness-lora">bug-fix adapter</a>, all 48 tool calls worked.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L119-L138">Phase 5</a> on <a href="https://github.com/jmespath/jmespath.py">jmespath.py</a></p>
+        </section>
+
+        <section id="memory">
+          <h2>What fits in memory?</h2>
+          <p>The smaller <a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS">Qwen4 download</a> weighs 32.04 GB. How can it run on a Mac with 24 GB?</p>
+          <p>The GPU reads the 20.52 GB core directly from a file mapped into shared memory. The other 11.52 GB is a lookup table. For each token, the engine fetches just the rows it needs from disk and keeps frequently used rows nearby.</p>
+          <p>That still leaves little room for a conversation. Early builds reserved space for the entire conversation up front. Setting a 256K limit cost about 5 GB of <a href="https://huggingface.co/docs/transformers/en/cache_explanation">cache</a> before the first question. Now the cache starts with room for at most 8,192 tokens and grows as you type.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L47-L54">First build</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L289-L294">Phase 13</a>. <a href="../#quick-start">Choose a download</a></p>
+        </section>
+
+        <section id="edits">
+          <h2>Most of an edit is a copy</h2>
+          <p>Ask Qwen to rename a function and return the whole file. Once it gets past the new name, the next hundred characters may already be in the prompt.</p>
+          <p>The engine looks for the longest stretch of recent output that matches the input. It proposes the text that followed the match and asks Qwen to check the whole block at once. If a line changes, the engine can pick up the match again a few tokens later.</p>
+          <figure>
+            <figcaption>1. Output tokens per second on the M3 Max</figcaption>
+            <ul class="rates" style="--max: 550">
+              <li style="--value: 145.2">New code<b>145.2</b></li>
+              <li style="--value: 531.4">Python file edit<b>531.4</b></li>
+            </ul>
+          </figure>
+          <p>The edit figure is the faster of two runs. For a new function, the first number is a better guide. Both tests used <a href="https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2">DFlash2</a>, a second model that suggests what to write next. The setup commands on this site skip that optional download.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L515-L523">Phase 21</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L569-L573">Phase 26</a>. <a href="https://aclanthology.org/2025.acl-long.595/">SAM decoding paper</a></p>
+        </section>
+
+        <section id="metal">
+          <h2>Forty stops between layers</h2>
+          <p>As a token passes through Qwen, each layer decides which parts of the model to use. The GPU writes those decisions to memory. To make sure the GPU finished writing before it read them back, the engine used to end one set of commands and start another. That happened 40 times per pass.</p>
+          <p>With <a href="https://developer.apple.com/metal/">Metal 4</a>, the engine can mark the point where the GPU must finish writing before it reads. The work stays in one set of commands. In three alternating coding tests, the median speed went from 101.8 to 102.9 tokens per second.</p>
+          <p>Another experiment rearranged the model files so the GPU could read them a little faster. One format took up 11% more space for less than a 2% time saving. The engine kept the original files.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L630-L638">Phase 36</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L642-L647">Phase 37</a></p>
+        </section>
+
+        <section id="startup">
+          <h2>Eleven seconds for a short prompt</h2>
+          <p>A warm benchmark could read a thousand tokens in a second. A fresh process sometimes spent over eleven seconds reading just 51. Even when macOS already had the model in memory, the first read could take nearly five seconds.</p>
+          <p>The delay came when the GPU first touched the weights. With a private file mapping, macOS had to set up about 1.5 million memory pages. The engine switched to a shared, read-only mapping and asked macOS to prepare the pages while <a href="https://developer.apple.com/metal/">Metal</a> compiled the shaders.</p>
+          <p>The same prompt took <strong>409 milliseconds</strong> to process. The whole command, including startup and a 64-token answer, went from 7.02 seconds to 3.43.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L695-L704">Phase 46</a> with <a href="https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent">DFlash2-Agent</a></p>
+        </section>
+
+        <section id="changes">
+          <h2>Two files changed. Why read all four?</h2>
+          <p>A <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/">prefix cache</a> saves work until the first place a prompt changes. Edit the first file in a four-file prompt and almost all that work goes to waste.</p>
+          <p>With <code>--stitch-cache</code>, the engine can also reuse stretches of text after an edit. In a test that changed the first and third files, it reused 18,516 of 19,516 tokens. The follow-up took <strong>1.77 seconds</strong>. Reading everything from scratch took 25.4.</p>
+          <p>An earlier change can affect how Qwen reads an unchanged passage. The engine checks how much its internal state has shifted. If the difference is too large, it reads the passage again.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L719-L727">Phase 48</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L779-L785">Phase 54</a></p>
+        </section>
+
+        <section id="cache">
+          <h2>Why naming a chat made the next reply slow</h2>
+          <p>OpenCode sometimes asks the model to name a chat. That small request could overwrite the data Qwen had saved about the conversation. To answer the next question, Qwen had to read the whole chat again.</p>
+          <p>The server now saves a separate copy for each session. In a test with two agents working on Go and Rust projects, the share of input tokens the server could reuse rose from zero to <strong>92.2%</strong>. Both tasks passed.</p>
+          <p>A stress test gave four conversations just 85 MB for their saved attention data. Letting the server move older copies to disk cut the total time for four follow-ups from 52.23 seconds to 1.32. All four answers still matched.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L742-L749">Phase 51</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L808-L814">Phase 57</a></p>
+        </section>
+
+        <section id="tasks">
+          <h2>Six passes on the first attempt</h2>
+          <p>The coding test paired one planted bug with one new feature in each of four projects. The base model fixed all four bugs and finished two features. The other two hit the six-minute limit.</p>
+          <p>With the <a href="https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted">OpenCode adapter</a>, Qwen added an <code>@unique</code> filter to the Go library. The Python task still timed out. Giving the model a 4,096-token reasoning budget and setting the temperature to 1.0 finally got <code>extract_keys</code> through the project tests and a separate hidden check.</p>
+          <p>The <strong>8 out of 8</strong> result counts the best run for each task. Six passed with the base model and two needed the adapter.</p>
+          <p class="source">OpenCode <a data-source="blob/HEAD/LIVE_EVAL_REPORT.md#L17-L35">evaluation</a> and <a data-source="blob/HEAD/LIVE_EVAL_REPORT.md#L65-L78">adapter trials</a> in Python, TypeScript, Go, and Rust</p>
+        </section>
+
+        <section id="power">
+          <h2>Smaller batches took more energy per prompt</h2>
+          <p>The first attempt at a quiet mode gave the GPU 64 tokens at a time instead of 256. The laptop drew about six fewer watts. But the GPU had to read the weights four times as often to cover the same prompt.</p>
+          <figure>
+            <figcaption>2. Energy to read 1,000 tokens, in joules</figcaption>
+            <ul class="rates" style="--max: 230">
+              <li style="--value: 123">256 at a time<b>123</b></li>
+              <li style="--value: 223">64 at a time<b>223</b></li>
+            </ul>
+          </figure>
+          <p>The fix kept the larger batches and let the GPU rest between them. The quietest setting, <code>--eco=low</code>, drew <strong>28.8 watts</strong> for the whole laptop during continuous generation. The tradeoff was speed: 16.3 tokens per second, down from 60.9 with pacing off.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L142-L154">Phase 6</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L818-L821">Phase 58</a></p>
+        </section>
+
+        <section id="prompts">
+          <h2>Skip the guesses inside the prompt</h2>
+          <p>Take the prompt <q>The capital of France is</q>. The model needs all five tokens to answer. But the prompt itself already tells it which word comes after <q>The</q>. The only prediction you need is what comes after <q>is</q>.</p>
+          <p>On long prompts, the last of Qwen’s 40 layers still saves information about every input token for later use. It skips the remaining work for any position that doesn’t need a prediction.</p>
+          <p>On a warm 2,048-token prompt, that change saved 47 to 75 milliseconds. A later run read 512 tokens in <strong>504 milliseconds</strong>, or 1,016.7 input tokens per second. Writing the reply is a separate measurement.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L827-L834">Phase 59</a> and <a data-source="blob/HEAD/ENGINEERING_LOG.md#L859">Phase 61</a></p>
+        </section>
+
+        <section id="drafts">
+          <h2>Why save every guess?</h2>
+          <p>A small model drafts several tokens, then Qwen checks which ones to keep. Suppose it suggests eight and only the first three fit. The engine needs to resume from the third token.</p>
+          <p>It used to save a snapshot of the model’s running calculations at every step. Now it saves the changes and replays just the ones Qwen accepts. For short drafts, that freed up <strong>about 198 MB</strong> of GPU memory.</p>
+          <p>For eight tokens, updating those calculations took 45% less time. The effect on a 384-token C++ answer was smaller. With <a href="https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent">DFlash2-Agent</a>, output rose from 101.3 to 104.9 tokens per second. With the built-in predictor, it rose from 82.8 to 86.4.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L838-L847">Phase 60</a>. <a href="https://arxiv.org/abs/2211.17192">Speculative decoding paper</a></p>
+        </section>
+
+        <section id="attention">
+          <h2>Two readers, one trip to memory</h2>
+          <p>To write the next token, Qwen looks back at relevant parts of the conversation. Two parts of the model, called attention heads, often need the same data. The GPU now reads it once for both heads and scores four positions together.</p>
+          <p>At 8,192 tokens, the attention step with the <code>nvfp4</code> cache fell from 1.80 to 1.56 milliseconds. With <code>k8v4</code>, the same step fell from 1.72 to between 1.55 and 1.63 milliseconds.</p>
+          <p>The last check was a reading test. A 14,797-token prompt contained three codes scattered through the text. Qwen returned all three exactly: <code>QUASAR-4812</code>, <code>HELIOS-9307</code>, and <code>VORTEX-2654</code>.</p>
+          <p class="source"><a data-source="blob/HEAD/ENGINEERING_LOG.md#L851-L859">Phase 61</a></p>
+        </section>
+        <div class="endnotes">
+          <p>These experiments ran on an M3 Max with a 40-core GPU and 64 GB of unified memory. The <a href="../#benchmarks">benchmark charts</a> list the settings for each workload.</p>
+          <a class="text-link" data-source="blob/HEAD/ENGINEERING_LOG.md" hidden>Read the full technical log on GitHub</a>
+        </div>
+      </article>
+    </div>
+  </main>
+  <footer>
+    <div class="container">
+      <p>qwen4-metal by <a href="https://github.com/magarcia">Martin Garcia</a></p>
+      <a href="../">Project home</a>
+      <a href="../#quick-start">Models &amp; setup</a>
+      <a href="#top">Back to top</a>
+    </div>
+  </footer>
+</body>
+</html>

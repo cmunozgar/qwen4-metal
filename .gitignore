@@ -1,0 +1,14 @@
+# Model weights & LoRA adapters
+models/
+loras/
+*.gguf
+*.safetensors
+
+# Build artifacts
+build/
+/qwen4-metal
+*.o
+
+# Local editor/agent state
+.pi/
+.DS_Store

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>qwen4-metal — Qwen4 on Apple silicon</title>
+  <meta name="description" content="Run Qwen4-35B-A3B on your Mac. Explore M3 Max benchmarks, check your chip and memory, and start a local API with qwen4-metal.">
+  <link rel="icon" href="qwen.png" type="image/png" sizes="128x128">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="site.css">
+  <script>
+    try {
+      if (localStorage.getItem("qwen4-theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch {}
+  </script>
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="container bar">
+      <a class="brand" href="#top">
+        <img src="qwen.png" width="32" height="32" alt="">
+        qwen4-metal
+      </a>
+      <nav id="navigation" aria-label="Main">
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#hardware">Compatibility</a>
+        <a href="#quick-start">Models &amp; setup</a>
+        <a href="#engine">Engine</a>
+        <a href="#api">API</a>
+        <a href="engineering/">Engineering log</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <a class="github" href="https://github.com/magarcia" aria-label="Martin Garcia on GitHub" title="Martin Garcia on GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2"/></svg>
+          <span>GitHub</span>
+        </a>
+        <button id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navigation" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero container" aria-labelledby="headline">
+      <div class="intro">
+        <a class="tested" href="#hardware">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2m0 16v2m5-7h2M2 15h2m16-6h2M2 9h2m5-7v2m0 16v2"/></svg>
+          Built and tested on Apple M3 Max
+        </a>
+        <h1 id="headline"><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4</a> on Apple silicon<span>.</span></h1>
+        <p class="lead">Run <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a> locally with a native <a href="https://developer.apple.com/metal/">Metal</a> engine. Your prompts and code stay on your Mac.</p>
+        <div class="actions">
+          <a class="key primary" href="#quick-start">
+            Get started
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          </a>
+          <a class="key" href="#benchmarks">View benchmarks</a>
+        </div>
+      </div>
+      <figure class="prediction" aria-label="Recorded next-token predictions">
+        <div class="plot">
+          <img src="python.webp" alt="" width="1440" height="864" fetchpriority="high">
+          <span class="peak">np · 23.0573</span>
+          <button type="button" class="scores" hidden aria-expanded="false" aria-controls="scores">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-6m6 6V4m6 16V10"/></svg>
+            <span>View scores</span>
+          </button>
+          <div id="scores" hidden>
+            <h3>Which token comes next?</h3>
+            <p>These peaks illustrate the ten highest <a href="https://huggingface.co/docs/transformers/en/main_classes/output">token scores</a> recorded on M3 Max with <a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-Q4_K_XL">UD-Q4_K_XL</a>. Here are the top three. <a href="https://huggingface.co/docs/transformers/en/generation_strategies">Greedy decoding</a> picks the first.</p>
+            <ol class="chart" aria-label="Three highest next-token scores"></ol>
+          </div>
+        </div>
+        <figcaption>
+          <div aria-live="polite" aria-atomic="true">
+            <span class="caption">Next token</span>
+            <code>import numpy as<mark> np</mark></code>
+          </div>
+          <div class="pager" hidden>
+            <button type="button" aria-label="Previous prompt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <span>1 / 3</span>
+            <button type="button" aria-label="Next prompt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="benchmarks" aria-labelledby="bench-title">
+      <div class="container">
+        <div class="bench-heading">
+          <h2 id="bench-title">M3 Max benchmarks</h2>
+          <p>40-core GPU <span>/</span> 64 GB unified memory</p>
+        </div>
+        <div class="suite switcher" role="group" aria-label="Benchmark workload">
+          <label><input type="radio" name="workload" checked>Edits</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Task</span><span>Tokens/sec</span><span>First token</span></div>
+              <ul class="chart" style="--max: 550">
+                <li style="--value: 135.6">New code, greedy<b>135.6</b><span>100 ms</span></li>
+                <li style="--value: 145.2">New code, temp 0.6<b>145.2</b><span>93 ms</span></li>
+                <li style="--value: 531.4">Python file edit<b>531.4</b><span>42 ms</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>Why edits run faster</h3>
+              <p>Most lines survive an edit. <a href="https://aclanthology.org/2025.acl-long.595/">SAM decoding</a> finds matching code in the input so the engine can check whole blocks at once.</p>
+              <p>Phase 26 used the original <a href="https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2">DFlash2</a> draft model packed as Q8_0. <a href="engineering/#edits">How the edit test worked</a></p>
+            </div>
+          </div>
+          <label><input type="radio" name="workload">Prompts</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Input</span><span>Tokens/sec</span><span>Read time</span></div>
+              <ul class="chart" style="--max: 1050">
+                <li style="--value: 1016.7">512 tokens<b>1,016.7</b><span>504 ms</span></li>
+                <li style="--value: 998.3">2,048 tokens<b>998.3</b><span>2.05 s</span></li>
+                <li style="--value: 753.2">28.6K tokens<b>753.2</b><span>37.94 s</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>Reading the prompt</h3>
+              <p>Before writing an answer, the model reads the input. The <a href="engineering/#prompts">last layer can skip work</a> on most of those tokens.</p>
+              <p>The first two rows show the fastest warm runs in <a data-source="blob/HEAD/ENGINEERING_LOG.md#L831-L833">Phases 59–61</a>. In <a data-source="blob/HEAD/ENGINEERING_LOG.md#L497">Phase 19</a>, the model found a code hidden in a 28.6K-token prompt.</p>
+            </div>
+          </div>
+          <label><input type="radio" name="workload">Code &amp; prose</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Task</span><span>Tokens/sec</span><span>Before</span></div>
+              <ul class="chart" style="--max: 125">
+                <li style="--value: 118.3">C++, greedy<b>118.3</b><span>117.9</span></li>
+                <li style="--value: 113.3">C++, temp 0.6<b>113.3</b><span>112.9</span></li>
+                <li style="--value: 112.2">Python, temp 0.6<b>112.2</b><span>98.6</span></li>
+                <li style="--value: 88.5">Rust, temp 0.6<b>88.5</b><span>83.9</span></li>
+                <li style="--value: 89">Prose, greedy<b>89.0</b><span>83.1</span></li>
+                <li style="--value: 95.1">Prose, temp 0.6<b>95.1</b><span>84.8</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>How far ahead to guess</h3>
+              <p><a href="https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent">DFlash2-Agent</a> proposes several tokens at a time. The engine now checks fewer guesses when recent ones missed.</p>
+              <p>Each Phase 42 test generated 384 tokens. “Before” shows the same task with the old prediction strategy. <a data-source="blob/HEAD/ENGINEERING_LOG.md#L680-L691" hidden>Run notes</a></p>
+            </div>
+          </div>
+          <label><input type="radio" name="workload">Repeated code</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Draft steps</span><span>Tokens/sec</span><span>Before</span></div>
+              <ul class="chart" style="--max: 500">
+                <li style="--value: 76.2">Off<b>76.2</b><span>73.4</span></li>
+                <li style="--value: 491.5">Two steps<b>491.5</b><span>475.1</span></li>
+                <li style="--value: 492.2">Three steps<b>492.2</b><span>473.6</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>A predictable prompt</h3>
+              <p>Repeated code makes it easy for the built-in <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B#model-overview">multi-token predictor</a> to guess what comes next. Expect lower speeds on new code.</p>
+              <p>“Before” used the full vocabulary. The bars show <code>--vocab-prune</code> in Phase 52, plus faster Metal kernels in Phase 53 for the two- and three-step runs. <a data-source="blob/HEAD/ENGINEERING_LOG.md#L756-L775" hidden>Run notes</a></p>
+            </div>
+          </div>
+          <label><input type="radio" name="workload">Cache restore</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Restore</span><span>Milliseconds</span><span>Before</span></div>
+              <ul class="chart" style="--max: 210">
+                <li style="--value: 70">Cold read<b>70</b><span>204</span></li>
+                <li style="--value: 64">Warm read<b>64</b><span>92</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>Resume a conversation</h3>
+              <p>Restoring a saved <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/">prompt prefix</a> avoids processing 11,091 tokens again. <a href="https://developer.apple.com/documentation/metal/mtliocommandqueue">Metal I/O</a> reads the 131 MB file straight into GPU buffers.</p>
+              <p>Lower is better. Phase 23 compared this with copying through the CPU (“Before”). <a data-source="blob/HEAD/ENGINEERING_LOG.md#L536-L540" hidden>Run notes</a></p>
+            </div>
+          </div>
+          <label><input type="radio" name="workload">Power</label>
+          <div class="sample">
+            <div class="chart-block">
+              <div class="legend"><span>Eco mode</span><span>Watts</span><span>Tokens/sec</span></div>
+              <ul class="chart" style="--max: 75">
+                <li style="--value: 72">Off<b>67–72</b><span>60.9</span></li>
+                <li style="--value: 42.3">On<b>42.3</b><span>21.1</span></li>
+                <li style="--value: 28.8">Low<b>28.8</b><span>16.3</span></li>
+              </ul>
+            </div>
+            <div class="explanation">
+              <h3>Trade speed for battery life</h3>
+              <p><code>--eco=low</code> pauses the GPU between bursts. It ran about a quarter of the time in this continuous generation test.</p>
+              <p>Phase 58 measured the whole laptop. The bar for Eco off shows the top of the range. <a href="engineering/#power">Why smaller batches cost more energy</a></p>
+            </div>
+          </div>
+        </div>
+        <details>
+          <summary>Test setup and terms</summary>
+          <p>The code tests used <a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-Q4_K_XL">UD-Q4_K_XL</a>, a <a data-source="blob/HEAD/src/engine.mm#L156-L157" href="https://huggingface.co/docs/transformers/en/kv_cache">k8v4 key/value cache</a>, and <code>--no-eco</code>. Setup skips both optional draft models. The charts show separate experiments from the engineering log.</p>
+          <p><a href="https://huggingface.co/docs/transformers/en/tokenizer_summary">Tokens</a> are pieces of text. The Prompts chart counts input tokens per second. The other speed tests count output tokens. First token measures the wait before output starts. <a href="https://huggingface.co/docs/transformers/en/generation_strategies">Greedy decoding</a> takes the top choice. A <a href="https://huggingface.co/docs/transformers/en/main_classes/text_generation">temperature</a> of 0.6 allows some variation.</p>
+          <a href="engineering/">Read the engineering log</a>
+        </details>
+      </div>
+    </section>
+
+    <section id="hardware" class="container split">
+      <div class="overview">
+        <h2>Will it run on your Mac?</h2>
+        <p>Open <strong>About This Mac</strong> and check the chip and memory. Start with at least 24 GB of unified memory.</p>
+        <p>Apple supports <a href="https://support.apple.com/en-us/102894">Metal 4</a> on M1 and later with macOS 26. The engine compiled and linked for M1 through M4 on an M3 Max. Only the M3 Max GPU ran the tests.</p>
+        <p>Why the distinction? The engine compiles its <a data-source="blob/HEAD/src/kernels.metal" href="https://developer.apple.com/metal/">Metal shaders</a> when it starts on your Mac.</p>
+        <a class="text-link" href="https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf">Apple’s GPU feature tables (PDF)</a>
+      </div>
+      <dl class="chips">
+        <div>
+          <dt>M1</dt>
+          <dd><strong>CPU build only</strong><p>The <a href="https://support.apple.com/en-us/111883">base M1</a> tops out at 16 GB. Look for an <a href="https://support.apple.com/en-us/111902">M1 Pro or Max</a> with 32 GB or more.</p></dd>
+        </div>
+        <div>
+          <dt>M2</dt>
+          <dd><strong>CPU build only</strong><p>On a <a href="https://support.apple.com/en-us/111867">24 GB M2</a>, start with <a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS">UD-IQ4_XS</a>. Close memory-heavy apps first.</p></dd>
+        </div>
+        <div class="verified">
+          <dt>M3 Max</dt>
+          <dd><strong>Built and tested</strong><p>With each download, <a href="https://support.apple.com/en-us/102894">Metal 4 and Metal 3</a> produced the same 24 tokens and top ten scores for “The capital of France is”.</p></dd>
+        </div>
+        <div>
+          <dt>M4</dt>
+          <dd><strong>CPU build only</strong><p>M4 and M3 share the <a href="https://developer.apple.com/documentation/metal/mtlgpufamily/apple9">Apple9 GPU family</a>. An M4 with at least 24 GB should have the features the engine needs.</p></dd>
+        </div>
+        <div>
+          <dt>M5</dt>
+          <dd><strong>Untested here</strong><p>M5 adds <a href="https://developer.apple.com/documentation/metal/running-inline-ml-operations-in-a-shader-with-metal-4">Neural Accelerators</a> to each GPU core. For M5 Max, see <a href="https://github.com/filliptm/qwen4-35b-a3b-metal-inference">filliptm’s engine</a>. It uses <a href="https://github.com/filliptm/qwen4-35b-a3b-metal-inference/blob/76923b35c18db7a5b5147f595c08196ef3d3e2f3/metal4_engine/shaders/m4_matmul.metal#L198-L200">tensor operations</a> to process prompts. This engine uses standard <a data-source="blob/HEAD/src/kernels.metal#L5190-L5195" href="https://developer.apple.com/metal/">Metal matrix operations</a>.</p></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section id="quick-start">
+      <div class="container split">
+        <div class="overview">
+          <h2>Models &amp; setup</h2>
+          <p>Choose your Mac’s memory size. Both downloads run <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a>. The 24 GB option uses more compression to save 4.2 GB.</p>
+          <p><a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF">Unsloth</a> splits the weights into two <a href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md">GGUF</a> files. The engine reads the second file from disk as needed.</p>
+          <p>Install <a href="https://developer.apple.com/documentation/xcode/installing-the-command-line-tools">Xcode Command Line Tools</a> with the macOS 26 SDK and <a href="https://github.com/casey/just">just</a> (<code>brew install just</code>).</p>
+          <p id="setup-location">Run from the repository root.</p>
+        </div>
+        <div class="examples switcher" role="group" aria-label="Unified memory">
+          <label><input type="radio" name="memory" checked>32 GB+ RAM</label>
+          <div class="sample">
+            <h3><a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-Q4_K_XL">UD-Q4_K_XL</a><span>36.24 GB download</span></h3>
+            <div class="storage" style="--core: 68.2%"><span>Core · 24.72 GB</span><span>Streamed · 11.52 GB</span></div>
+            <pre><code><span>just</span> setup
+<span>./qwen4-metal</span> serve</code></pre>
+            <p>To check the output, stop the server with <kbd>Ctrl+C</kbd> and run <code>just verify</code>. The first token should be <code>Paris</code> with a score of <code>17.0957</code>.</p>
+          </div>
+          <label><input type="radio" name="memory">24 GB RAM</label>
+          <div class="sample">
+            <h3><a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS">UD-IQ4_XS</a><span>32.04 GB download</span></h3>
+            <div class="storage" style="--core: 64%"><span>Core · 20.52 GB</span><span>Streamed · 11.52 GB</span></div>
+            <pre><code><span>just</span> setup iq4_xs
+<span>./qwen4-metal</span> serve \
+  -m models/<a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS">Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf</a></code></pre>
+            <p>To check the output, stop the server with <kbd>Ctrl+C</kbd> and run <code>just verify iq4_xs</code>. The first token should be <code>Paris</code> with a score of <code>17.1052</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="engine" class="container split">
+      <div class="overview">
+        <h2>Inside the engine</h2>
+        <p>The C++17 engine links only <a href="https://developer.apple.com/metal/">Metal</a> and <a href="https://developer.apple.com/documentation/foundation">Foundation</a>. It maps the weights into <a href="https://developer.apple.com/documentation/metal/mtlstoragemode/shared">shared memory</a> so the GPU can read them without a second copy.</p>
+        <a class="text-link" data-source="blob/HEAD/src/engine.mm" hidden>Read the engine source</a>
+      </div>
+      <div class="features">
+        <div>
+          <h3>Predict several tokens at once</h3>
+          <p><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B#model-overview">Qwen4</a> has a built-in predictor. For coding agents, an optional <a href="https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent">DFlash2-Agent</a> model can propose a whole block. The main model <a href="https://arxiv.org/abs/2211.17192">verifies the guesses</a> in one pass.</p>
+        </div>
+        <div>
+          <h3>Pick up where you left off</h3>
+          <p>The <a href="https://huggingface.co/docs/transformers/en/cache_explanation">key/value cache</a> saves work as the conversation grows. When two requests start the same way, the server can <a href="https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/">reuse the matching prefix</a>. Saved checkpoints contain prompt data. Keep them private.</p>
+          <p>The server starts at 32K tokens. For the <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B#model-overview">1M context limit</a>, add <a data-source="blob/HEAD/README.md#kv-cache-formats" href="https://huggingface.co/docs/transformers/en/kv_cache"><code>--kv-cache k8v4</code></a> and <code>--context 1m</code>. Longer prompts need more memory.</p>
+        </div>
+        <div>
+          <h3>Adapt the model to a task</h3>
+          <p>A <a href="https://arxiv.org/abs/2106.09685">LoRA adapter</a> changes how the model responds while keeping the base weights intact. Load one or combine several with <a data-source="blob/HEAD/src/main.mm#L187" href="https://huggingface.co/docs/peft/en/package_reference/lora"><code>--lora</code></a>.</p>
+          <p class="adapters"><a href="https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted">OpenCode</a><a href="https://huggingface.co/krisclarkdev/qwen4-35b-a3b-harness-lora">Bug fixes</a><a href="https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA">Multilingual</a><a href="https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF">Cyber</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="container split" id="api">
+      <div class="overview">
+        <h2>Try the local API</h2>
+        <p>Keep the server running. Open a second terminal and try a request. Each example sends the same prompt to <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a> on your Mac.</p>
+        <a class="text-link" data-source="blob/HEAD/README.md#usage-qwen4-cli" hidden>CLI and client configuration</a>
+      </div>
+      <div class="examples switcher" role="group" aria-label="API endpoint">
+        <label><input type="radio" name="endpoint" checked>Chat</label>
+        <div class="sample">
+          <p><a href="https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create">OpenAI Chat Completions</a> for <a href="https://opencode.ai/docs/">OpenCode</a> and <a href="https://pi.dev/">Pi</a>.</p>
+          <pre><code>api=http://127.0.0.1:8080/v1
+<span>curl</span> "$api/chat/completions" \
+  --json '{
+  <span>"model"</span>: "<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">qwen4-35b-a3b</a>",
+  <span>"messages"</span>: [{
+    <span>"role"</span>: "user",
+    <span>"content"</span>: "Explain mutexes."
+  }]
+}'</code></pre>
+        </div>
+        <label><input type="radio" name="endpoint">Responses</label>
+        <div class="sample">
+          <p><a href="https://developers.openai.com/api/reference/resources/responses/methods/create">OpenAI Responses</a> for <a href="https://github.com/openai/codex">Codex CLI</a>.</p>
+          <pre><code>api=http://127.0.0.1:8080/v1
+<span>curl</span> "$api/responses" \
+  --json '{
+  <span>"model"</span>: "<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">qwen4-35b-a3b</a>",
+  <span>"input"</span>: "Explain mutexes."
+}'</code></pre>
+        </div>
+        <label><input type="radio" name="endpoint">Messages</label>
+        <div class="sample">
+          <p><a href="https://platform.claude.com/docs/en/api/messages/create">Anthropic Messages</a> for <a href="https://code.claude.com/docs/en/overview">Claude Code</a>.</p>
+          <pre><code>api=http://127.0.0.1:8080/v1
+<span>curl</span> "$api/messages" \
+  --json '{
+  <span>"model"</span>: "<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">qwen4-35b-a3b</a>",
+  <span>"max_tokens"</span>: 1024,
+  <span>"messages"</span>: [{
+    <span>"role"</span>: "user",
+    <span>"content"</span>: "Explain mutexes."
+  }]
+}'</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <p>qwen4-metal by <a href="https://github.com/magarcia">Martin Garcia</a></p>
+      <a data-source="blob/HEAD/LICENSE" href="https://opensource.org/license/mit">MIT License</a>
+      <a href="https://github.com/QwenLM/Qwen4">Qwen4 by Qwen Team</a>
+      <a href="#top">Back to top</a>
+    </div>
+  </footer>
+  <template id="copy">
+    <button class="copy" type="button" aria-live="polite">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      <span>Copy</span>
+    </button>
+  </template>
+</body>
+</html>

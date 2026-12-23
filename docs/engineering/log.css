@@ -1,0 +1,138 @@
+.cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap);
+  border-block-end: 1px solid var(--rule);
+}
+.cover > div { padding-block: clamp(2.5rem, 5vw, 4.5rem) }
+.cover h1 {
+  max-width: none;
+  min-width: 0;
+  margin-block: 0 1.25rem;
+  font-size: clamp(3rem, 6.45vw, 5.85rem);
+  overflow-wrap: break-word;
+}
+.cover p { max-inline-size: 41ch; text-wrap: pretty }
+.cover img {
+  align-self: end;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  object-position: center 70%;
+}
+
+.reading {
+  display: grid;
+  grid-template-columns: minmax(12rem, 23%) minmax(0, 43rem);
+  gap: clamp(2.5rem, 9vw, 9rem);
+  padding-block: clamp(2.5rem, 4.5vw, 4rem) var(--section);
+  align-items: start;
+}
+aside ol {
+  list-style: none;
+  padding: 0;
+  scroll-target-group: auto;
+}
+aside li a {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  min-block-size: 2.75rem;
+  border-block-end: 1px solid var(--rule);
+  color: var(--muted);
+}
+aside li a::before {
+  content: counter(list-item, decimal-leading-zero);
+  font: .82rem var(--mono);
+}
+aside a:target-current {
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+aside a:target-current::before { color: var(--link) }
+aside .text-link { font-size: .94rem }
+@media (width >= 50rem) and (height >= 39rem) {
+  aside { position: sticky; inset-block-start: 1.5rem }
+}
+
+article {
+  font-size: clamp(1.075rem, 1.45vw, 1.2rem);
+  line-height: 1.65;
+}
+article h2 {
+  font-size: clamp(2rem, 3.2vw, 2.8rem);
+  line-height: 1.08;
+  overflow-wrap: break-word;
+}
+article section { scroll-margin-block-start: 2rem }
+article section + section, .endnotes {
+  border-block-start: 1px solid var(--rule);
+  margin-block-start: 2.5rem;
+  padding-block-start: 2.5rem;
+}
+article p { margin-block-start: 1.125rem; color: var(--ink) }
+article code { font-size: .88em }
+article .source, .endnotes {
+  font-size: .94rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.endnotes p { margin: 0; color: inherit }
+article .source { margin-block-start: 1.5rem }
+.paths {
+  margin-block: 1.625rem;
+  padding: 1.375rem 1.625rem;
+  line-height: 2;
+}
+.paths span {
+  display: inline-block;
+  width: 8rem;
+  font: .94rem var(--body);
+  color: var(--muted);
+}
+.paths mark {
+  padding: 0;
+  border-block-end: 2px solid var(--accent);
+  background: color-mix(in oklch, var(--accent) 32%, transparent);
+}
+article figure { margin-block: 1.75rem }
+article figcaption { display: block; font-size: .94rem; font-weight: 500; margin: 0 0 .75rem }
+.rates { padding: 0; list-style: none }
+.rates li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1rem;
+  min-height: 2.5rem;
+}
+.rates li::before { height: 1.125rem }
+.rates b { text-align: end; font-weight: 600; font-variant-numeric: tabular-nums }
+
+@media (width < 50rem) {
+  .reading {
+    display: block;
+    max-width: 40rem;
+    margin-inline: auto;
+    padding-block-start: 1.25rem;
+  }
+  aside { margin-block-end: 2.5rem }
+  aside ol { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5rem }
+  aside li a { gap: .625rem; font-size: .94rem; min-block-size: 2.5rem }
+  .cover { display: block }
+  .cover > div { padding-block: 2.5rem 1rem }
+  .cover h1 { font-size: clamp(2.5rem, 11vw, 4rem); margin-block-end: .875rem }
+  .cover img { max-width: 28rem; margin-inline: auto; aspect-ratio: 3 / 1; object-position: center 42% }
+}
+@media (width < 36rem) {
+  .paths { padding: 1.125rem; font-size: min(1.125rem, 5vw); line-height: 1.6 }
+  .paths span { display: block; margin-block-end: .25rem; font-size: .875rem }
+  .paths span:last-of-type { margin-block-start: .625rem }
+  .rates li { grid-template-columns: 1fr auto; gap: .25rem; margin-block-start: .875rem }
+  .rates li::before { grid-area: 2 / 1 / auto / -1 }
+}
+@media (width < 23rem) {
+  aside ol { column-gap: .875rem }
+  aside li a { gap: .4rem; font-size: .875rem }
+}
